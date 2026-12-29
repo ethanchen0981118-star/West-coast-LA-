@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LA 紫金絕殺：聖塔莫尼卡街頭挑戰 (West Coast Edition)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        body {
+            background-color: #12081d;
+            color: #FDB927;
+            font-family: 'Arial Black', 'Microsoft JhengHei', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            width: 800px;
+            max-width: 95vw;
+            border: 4px solid #FDB927;
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(85, 37, 130, 0.9), 0 0 15px rgba(253, 185, 39, 0.6);
+            overflow: hidden;
+            background: #2b1055;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            cursor: crosshair;
+        }
+        #music-toggle {
+            position: absolute;
+            top: 76px;
+            right: 18px;
+            background: rgba(85, 37, 130, 0.9);
+            color: #FDB927;
+            border: 2px solid #FDB927;
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 5;
+            transition: background 0.2s;
+        }
+        #music-toggle:hover {
+            background: #552583;
+        }
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(20, 8, 36, 0.88);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 10;
+        }
+        h1 {
+            font-size: 2.2rem;
+            color: #FDB927;
+            text-shadow: 3px 3px 0px #552583, -1px -1px 0 #552583;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+        .subtitle {
+            color: #fff;
+            font-size: 1rem;
+            margin-bottom: 20px;
+            font-weight: normal;
+        }
+        .rules {
+            background: rgba(85, 37, 130, 0.65);
+            border: 2px solid #FDB927;
+            border-radius: 8px;
+            padding: 15px 25px;
+            margin-bottom: 25px;
+            color: #f3e5f5;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            text-align: left;
+        }
+        button#start-btn {
+            background: linear-gradient(45deg, #FDB927, #ffd54f);
+            color: #552583;
+            border: none;
+            padding: 14px 36px;
+            font-size: 1.3rem;
+            font-weight: 900;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(253, 185, 39, 0.5);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        button#start-btn:hover {
+            transform: scale(1.06);
+            box-shadow: 0 8px 20px rgba(253, 185, 39, 0.8);
+        }
+        button#start-btn:active {
+            transform: scale(0.96);
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <button id="music-toggle">🔊 G-FUNK BEAT: ON</button>
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+    <div id="ui-overlay">
+        <h1 id="overlay-title">LA 紫金絕殺</h1>
+        <p class="subtitle" id="overlay-subtitle">聖塔莫尼卡碼頭 × 西岸 G-Funk 街頭挑戰</p>
+        <div class="rules" id="overlay-rules">
+            🏀 <b>操作方式</b>：按住滑鼠左鍵（或觸控螢幕）向後拉動瞄準，放開投籃！<br>
+            🎵 <b>西岸節拍</b>：內建 95 BPM G-Funk 合成器與低音節奏，重現經典西岸街頭氛圍。<br>
+            🌮 <b>LA 美食加分</b>：擊中空中的 <b>Taco</b> 或 <b>加州漢堡</b> 額外 +3 分！<br>
+            🔥 <b>曼巴時刻</b>：連續進球啟動火球模式，每次進球分數加倍！
+        </div>
+        <button id="start-btn">開始比賽 (TIP-OFF)</button>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // 西岸 G-Funk 嘻哈音效與編曲引擎 (Web Audio API)
+    // ==========================================
+    class WestCoastAudioEngine {
+        constructor() {
+            this.ctx = null;
+            this.isPlaying = false;
+            this.isMuted = false;
+            this.bpm = 95; // 經典西岸中板律動
+            this.step = 0;
+            this.timer = null;
+        }
+
+        init() {
+            if (!this.ctx) {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        // 1. 沉重西岸大鼓 (Kick)
+        playKick(time) {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(140, time);
+            osc.frequency.exponentialRampToValueAtTime(42, time + 0.14);
+
+            gain.gain.setValueAtTime(0.95, time);
+            gain.gain.exponentialRampToValueAtTime(0.01, time + 0.35);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(time);
+            osc.stop(time + 0.35);
+        }
+
+        // 2. 清脆軍鼓/拍手 (Snare + Clap)
+        playSnare(time) {
+            // 白噪音部分
+            const bufferSize = this.ctx.sampleRate * 0.2;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = 900;
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.55, time);
+            gain.gain.exponentialRampToValueAtTime(0.01, time + 0.18);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            noise.start(time);
+
+            // 鼓腔共鳴
+            const osc = this.ctx.createOscillator();
+            const oscGain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(190, time);
+            osc.frequency.exponentialRampToValueAtTime(80, time + 0.1);
+            oscGain.gain.setValueAtTime(0.4, time);
+            oscGain.gain.exponentialRampToValueAtTime(0.01, time + 0.12);
+            osc.connect(oscGain);
+            oscGain.connect(this.ctx.destination);
+            osc.start(time);
+            osc.stop(time + 0.12);
+        }
+
+        // 3. 閉合鈸 (Hi-Hat)
+        playHiHat(time, accent = false) {
+            const bufferSize = this.ctx.sampleRate * 0.05;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = 7500;
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(accent ? 0.22 : 0.11, time);
+            gain.gain.exponentialRampToValueAtTime(0.005, time + 0.045);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            noise.start(time);
+        }
+
+        // 4. 放克低音線 (G-Funk Funky Bass)
+        playBass(freq, time, duration) {
+            const osc = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, time);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(420, time);
+            filter.frequency.exponentialRampToValueAtTime(140, time + duration);
+
+            gain.gain.setValueAtTime(0.42, time);
+            gain.gain.exponentialRampToValueAtTime(0.01, time + duration);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start(time);
+            osc.stop(time + duration);
+        }
+
+        // 5. Dr. Dre / Snoop Dogg 標誌性高音滑音合成器 (G-Funk Worm Lead)
+        playGFunkLead(freqStart, freqEnd, time, duration) {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freqStart, time);
+            osc.frequency.exponentialRampToValueAtTime(freqEnd, time + duration * 0.65);
+
+            gain.gain.setValueAtTime(0.01, time);
+            gain.gain.linearRampToValueAtTime(0.18, time + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.005, time + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start(time);
+            osc.stop(time + duration);
+        }
+
+        // 進球刷網音效
+        playSwishSFX() {
+            if (this.isMuted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            // 刷網沙沙聲
+            const bufferSize = this.ctx.sampleRate * 0.25;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
